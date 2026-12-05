@@ -339,8 +339,6 @@ class AFD:
 
                     # Tratar transición indefinida como transición al estado muerto
                     # implícito (no final, sin transiciones salientes).
-                    # Un estado muerto es distinguible de cualquier estado final
-                    # y es indistinguible de otro estado muerto.
                     DEAD = '__dead__'
                     dp_eff = dp if dp is not None else DEAD
                     dq_eff = dq if dq is not None else DEAD
@@ -348,22 +346,17 @@ class AFD:
                     if dp_eff == dq_eff:
                         continue  # Van al mismo destino efectivo, no distingue
 
-                    # Si uno va al estado muerto (no final) y el otro es final → distinguibles
-                    if dp_eff == DEAD and dq_eff in afd_limpio.estados_finales:
-                        tabla[(p, q)] = True
-                        cambio = True
-                        break
-                    if dq_eff == DEAD and dp_eff in afd_limpio.estados_finales:
+                    # Uno va al estado muerto implícito y el otro a un estado real.
+                    # Tras limpiar(), todo estado real es productivo (desde él se
+                    # alcanza algún estado final), mientras que el estado muerto no
+                    # acepta ninguna cadena; por tanto ambos son distinguibles, sea
+                    # el estado real final o no.
+                    if dp_eff == DEAD or dq_eff == DEAD:
                         tabla[(p, q)] = True
                         cambio = True
                         break
 
                     # Ambos van a estados reales distintos → propagar normalmente
-                    if dp_eff == DEAD or dq_eff == DEAD:
-                        # Uno va al muerto (no final), el otro a un estado real no final
-                        # → indistinguibles en este símbolo por ahora (propagar no aplica)
-                        continue
-
                     # Normalizar el par para buscar en la tabla
                     par_destino = (min(dp_eff, dq_eff), max(dp_eff, dq_eff))
                     if par_destino in tabla and tabla[par_destino]:
