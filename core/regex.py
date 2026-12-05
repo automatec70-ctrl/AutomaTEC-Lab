@@ -804,8 +804,17 @@ class ArdenConversion:
             # Eliminar la ecuación de qi
             del ecuaciones[qi]
 
+            A_desc = self._combinar_alternativas(A)
+            if A_desc:
+                # Lema de Arden: X_i = A*·B (A* entre paréntesis si no es un
+                # único símbolo ni una unión ya parentizada)
+                if len(A_desc) > 1 and not self._envuelta_en_parentesis(A_desc):
+                    A_desc = f'({A_desc})'
+                desc = f'Eliminar estado {qi} usando Lema de Arden: X_{qi} = {A_desc}*·B'
+            else:
+                desc = f'Eliminar estado {qi} (sin bucle propio, A = ∅): X_{qi} = B'
             pasos.append({
-                'descripcion': f'Eliminar estado {qi} usando Lema de Arden: X_{qi} = {self._combinar_alternativas(A)}*·B',
+                'descripcion': desc,
                 'ecuaciones': self._serializar_ecuaciones(ecuaciones),
                 'estado_eliminado': qi
             })
@@ -877,6 +886,21 @@ class ArdenConversion:
             return terminos_filtrados[0]
         return '(' + '|'.join(terminos_filtrados) + ')'
 
+    @staticmethod
+    def _envuelta_en_parentesis(expr: str) -> bool:
+        """True si expr completa está encerrada por un único par de paréntesis."""
+        if not (expr.startswith('(') and expr.endswith(')')):
+            return False
+        nivel = 0
+        for i, c in enumerate(expr):
+            if c == '(':
+                nivel += 1
+            elif c == ')':
+                nivel -= 1
+                if nivel == 0 and i < len(expr) - 1:
+                    return False
+        return True
+
     def _concat_expr(self, *partes: str) -> str:
         """
         Concatena expresiones, omitiendo partes vacías.
@@ -925,6 +949,11 @@ class ArdenConversion:
             for qj, coef in eq['coeficientes'].items():
                 for c in coef:
                     terminos.append(f'{c}·X_{qj}')
+            # Caminos a aceptación acumulados por eliminaciones previas
+            # (términos de la forma C·A* sin variable): forman parte de la
+            # ecuación y deben mostrarse para que cada paso sea verificable.
+            for extra in eq.get('constante_extra', []):
+                terminos.append(extra)
             if eq['constante']:
                 terminos.append('ε')
             resultado[f'X_{qi}'] = ' ∪ '.join(terminos) if terminos else '∅'
